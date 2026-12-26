@@ -2,6 +2,11 @@
 
 > **Live Case Study:** [View the 6-scene interactive walkthrough →](https://bnred023-commits.github.io/katie_/projects/media-cdn/)
 
+**TL;DR**
+- Moved uploaded PDFs out of SQL Server into an existing edge CDN; the database now stores only small pointers.
+- Private by default, with risky file types blocked, files streamed through the API, and 10-minute signed links.
+- A read-only audit confirmed that no old file data was left in the database on QAS test data.
+
 An anonymized case study and reference pattern showing how to move uploaded PDFs and media out of SQL Server into an existing internal edge CDN while keeping strict privacy, upload hardening, low API memory usage, and verifiable database cleanliness.
 
 > **Note:** All sample code in this repository is sanitized and standalone. Domain names (`cdn.example.com`, `jobportal.example.com`), keys (`9f8a••••3c1d`), and server identifiers are fictionalized.
@@ -105,6 +110,8 @@ Storage audit completed (read-only).
 ```
 
 ## Sanitized Code Samples (Mapped to the 6-Scene Story)
+
+Interfaces such as `IAssetStore` and `ICdnClient` are left abstract on purpose, so no internal implementation is exposed.
 
 | Story Scene | Focus | Sample File |
 |---|---|---|
