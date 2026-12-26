@@ -104,11 +104,15 @@ deleted              False             1
 Storage audit completed (read-only).
 ```
 
-## Sanitized Code Samples
+## Sanitized Code Samples (Mapped to the 6-Scene Story)
 
-- [`samples/HmacSignedUrlSample.cs`](samples/HmacSignedUrlSample.cs) — Builds fixed 10-minute UTC HMAC-SHA256 signed URLs for private assets only.
-- [`samples/ProxyStreamSample.cs`](samples/ProxyStreamSample.cs) — Upload block-list check plus HTTP streaming proxy using `ResponseHeadersRead` and `RegisterForDispose`.
-- [`samples/StorageAuditSample.cs`](samples/StorageAuditSample.cs) — Read-only `--storage-audit` CLI flag without printing connection strings or secrets.
+| Story Scene | Focus | Sample File |
+|---|---|---|
+| `02` · Guard | Default `private` + extension/MIME block-list + `[JsonIgnore]` | [`samples/ProxyStreamSample.cs`](samples/ProxyStreamSample.cs) |
+| `03` · CDN | `POST <100 MB`, `presigned URL >100 MB`, `cdn:{guid}` pointers | [`samples/EndpointsSample.cs`](samples/EndpointsSample.cs) |
+| `04` · Stream | `GET /api/files/{id}` proxy (`ResponseHeadersRead` + `RegisterForDispose`) | [`samples/ProxyStreamSample.cs`](samples/ProxyStreamSample.cs) · [`samples/EndpointsSample.cs`](samples/EndpointsSample.cs) |
+| `05` · Sign | Fixed 10-minute UTC HMAC-SHA256 Signed URL (`?mode=url`, private only) | [`samples/HmacSignedUrlSample.cs`](samples/HmacSignedUrlSample.cs) · [`samples/EndpointsSample.cs`](samples/EndpointsSample.cs) |
+| `06` · Audit | Read-only `--storage-audit` CLI flag & `Program.cs` startup hook | [`samples/StorageAuditSample.cs`](samples/StorageAuditSample.cs) · [`samples/EndpointsSample.cs`](samples/EndpointsSample.cs) |
 
 ## Stack
 
