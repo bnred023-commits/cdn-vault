@@ -5,7 +5,8 @@ namespace CdnVault.Samples;
 /// <summary>
 /// Standalone sanitized example of a read-only CLI diagnostic flag:
 ///   dotnet API.dll --storage-audit
-/// Runs SELECT counts only and exits without binding a web port or printing secrets.
+/// Runs SELECT counts across document tables and dbo.MediaAssets, then exits
+/// immediately without binding a web port or printing connection strings/secrets.
 /// </summary>
 public static class StorageAuditSample
 {
@@ -14,7 +15,7 @@ public static class StorageAuditSample
         await using var conn = new SqlConnection(connectionString);
         await conn.OpenAsync(ct);
 
-        // Verify target database & server safely (never print the connection string).
+        // 1. Verify target database & server safely (never print the connection string).
         await using (var infoCmd = new SqlCommand("SELECT DB_NAME(), @@SERVERNAME", conn))
         await using (var reader = await infoCmd.ExecuteReaderAsync(ct))
         {
@@ -24,33 +25,69 @@ public static class StorageAuditSample
             }
         }
 
-        const string sql = """
-            SELECT
-                CASE
-                    WHEN FilePath LIKE 'cdn:%' THEN 'cdn'
-                    WHEN FileData IS NOT NULL  THEN 'sql_bytes'
-                    ELSE 'other'
-                END AS StorageType,
-                COUNT(*) AS ItemCount,
-                CAST(SUM(ISNULL(DATALENGTH(FileData), 0)) / 1048576.0 AS decimal(10, 2)) AS SizeMB
-            FROM dbo.UserProfileDocuments
-            GROUP BY
-                CASE
-                    WHEN FilePath LIKE 'cdn:%' THEN 'cdn'
-                    WHEN FileData IS NOT NULL  THEN 'sql_bytes'
-                    ELSE 'other'
-                END;
+        // 2. Summarize pointer vs legacy raw-byte rows across document tables.
+        const string docSql = """
+            SELECT TableName,
+                   StorageType,
+                   COUNT(*) AS ItemCount,
+                   CAST(SUM(ByteLength) / 1048576.0 AS decimal(10, 2)) AS SizeMB
+            FROM (
+                SELECT 'CompanyDocuments' AS TableName,
+                       CASE
+                           WHEN Pointer LIKE 'cdn:%' THEN 'cdn'
+                           WHEN FileData IS NOT NULL THEN 'sql_bytes'
+                           ELSE 'other'
+                       END AS StorageType,
+                       ISNULL(DATALENGTH(FileData), 0) AS ByteLength
+                FROM dbo.CompanyDocuments
+                UNION ALL
+                SELECT 'UserProfileDocuments' AS TableName,
+                       CASE
+                           WHEN Pointer LIKE 'cdn:%' THEN 'cdn'
+                           WHEN FileData IS NOT NULL THEN 'sql_bytes'
+                           ELSE 'other'
+                       END AS StorageType,
+                       ISNULL(DATALENGTH(FileData), 0) AS ByteLength
+                FROM dbo.UserProfileDocuments
+            ) AS Docs
+            GROUP BY TableName, StorageType
+            ORDER BY TableName, StorageType;
             """;
 
         Console.WriteLine();
-        Console.WriteLine($"{"StorageType",-14} {"Count",8} {"SizeMB",10}");
-        Console.WriteLine(new string('-', 34));
+        Console.WriteLine($"{"Table",-27}{"StorageType",-12}{"Count",9}{"SizeMB",12}");
+        Console.WriteLine(new string('-', 60));
 
-        await using var cmd = new SqlCommand(sql, conn);
-        await using var r = await cmd.ExecuteReaderAsync(ct);
-        while (await r.ReadAsync(ct))
+        await using (var docCmd = new SqlCommand(docSql, conn))
+        await using (var r = await docCmd.ExecuteReaderAsync(ct))
         {
-            Console.WriteLine($"{r.GetString(0),-14} {r.GetInt32(1),8} {r.GetDecimal(2),10:F2}");
+            while (await r.ReadAsync(ct))
+            {
+                Console.WriteLine($"{r.GetString(0),-27}{r.GetString(1),-12}{r.GetInt32(2),9}{r.GetDecimal(3),12:F2}");
+            }
+        }
+
+        // 3. Summarize active/deleted and public/private distribution in dbo.MediaAssets.
+        const string assetSql = """
+            SELECT Status,
+                   IsPublic,
+                   COUNT(*) AS ItemCount
+            FROM dbo.MediaAssets
+            GROUP BY Status, IsPublic
+            ORDER BY Status, IsPublic;
+            """;
+
+        Console.WriteLine();
+        Console.WriteLine($"{"MediaAssets Status",-21}{"IsPublic",-10}{"Count",9}");
+        Console.WriteLine(new string('-', 40));
+
+        await using (var assetCmd = new SqlCommand(assetSql, conn))
+        await using (var r = await assetCmd.ExecuteReaderAsync(ct))
+        {
+            while (await r.ReadAsync(ct))
+            {
+                Console.WriteLine($"{r.GetString(0),-21}{r.GetBoolean(1),-10}{r.GetInt32(2),9}");
+            }
         }
 
         Console.WriteLine();

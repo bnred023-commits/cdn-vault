@@ -5,11 +5,11 @@
 **TL;DR**
 - Moved uploaded PDFs out of SQL Server into an existing edge CDN; the database now stores only small pointers.
 - Private by default, with risky file types blocked, files streamed through the API, and 10-minute signed links.
-- A read-only audit confirmed that no old file data was left in the database on QAS test data.
+- A read-only audit confirmed that no old file data was left in the database on QAS (test environment) data.
 
 An anonymized case study and reference pattern showing how to move uploaded PDFs and media out of SQL Server into an existing internal edge CDN while keeping strict privacy, upload hardening, low API memory usage, and verifiable database cleanliness.
 
-> **Note:** All sample code in this repository is sanitized and standalone. Domain names (`cdn.example.com`, `jobportal.example.com`), keys (`9f8a••••3c1d`), and server identifiers are fictionalized.
+> **Note:** This repository is a reference pattern for reading, not a runnable project (no `.csproj`). All sample code is sanitized and standalone; domain names (`cdn.example.com`, `jobportal.example.com`), keys (`9f8a••••3c1d`), and server identifiers are fictionalized.
 
 ## The Problem
 
@@ -26,10 +26,10 @@ Instead of reinventing storage, this pattern integrates with an existing shared 
 
 ```mermaid
 flowchart LR
-    UI["1. React + TypeScript\n(Zero secrets in UI)"] --> API["2. .NET 10 API\nAuth · Validation · HMAC Signing\nHTTP Streaming Proxy"]
-    API --> DB["SQL Server\ndbo.MediaAssets\nMetadata + backend-only keys"]
-    API --> CDN["Edge Media CDN\ncdn.example.com\nUploaded files (binary)"]
-    UI -. "Direct: Signed URL (10m GET)\npresigned (>100MB PUT)" .-> CDN
+    UI["1. React + TypeScript<br/>(Zero secrets in UI)"] --> API["2. .NET 10 API<br/>Auth · Validation · HMAC Signing<br/>HTTP Streaming Proxy"]
+    API --> DB["SQL Server<br/>dbo.MediaAssets<br/>Metadata + backend-only keys"]
+    API --> CDN["Edge Media CDN<br/>cdn.example.com<br/>Uploaded files (binary)"]
+    UI -. "Direct: Signed URL (10m GET)<br/>presigned (>100MB PUT)" .-> CDN
 ```
 
 ## Example: Before vs After in SQL
@@ -88,7 +88,7 @@ The actual file (`resume.pdf`, 12 MB) lives on the Edge Media CDN (`cdn.example.
 | `dbo.MediaAssets` schema, `[JsonIgnore]` secret keys, and `cdn:{guid}` pointers in document tables | Shared internal Edge Media CDN (`cdn.example.com`) for storing and serving binary files |
 | Upload gatekeeper (default `private`, allow/block-list, `POST <100 MB`, `presigned URL >100 MB`) | Issues `CdnId` + `CdnAccessKey` on upload and enforces `expires` + `sig` (`403` on tamper/expiry) |
 | Dual delivery modes: Proxy Stream & HMAC-SHA256 Signed URL (fixed 10m UTC TTL) | SQL Server for metadata, pointers, backend-only keys, and audit logs |
-| Audit logging and read-only `--storage-audit` CLI flag | Stateless Docker container running API code only (recreating containers never loses files) |
+| Audit logging, read-only `--storage-audit` CLI flag, and stateless Docker image builds | Container host running stateless API containers (recreating containers never loses files) |
 
 ## Read-Only Storage Audit Output (Sample)
 
@@ -115,6 +115,7 @@ Interfaces such as `IAssetStore` and `ICdnClient` are left abstract on purpose, 
 
 | Story Scene | Focus | Sample File |
 |---|---|---|
+| `01` · Problem | Legacy state: PDFs stored directly in SQL Server (`varbinary(max)`) | *(Legacy state, no sample)* |
 | `02` · Guard | Default `private` + extension/MIME block-list + `[JsonIgnore]` | [`samples/ProxyStreamSample.cs`](samples/ProxyStreamSample.cs) |
 | `03` · CDN | `POST <100 MB`, `presigned URL >100 MB`, `cdn:{guid}` pointers | [`samples/EndpointsSample.cs`](samples/EndpointsSample.cs) |
 | `04` · Stream | `GET /api/files/{id}` proxy (`ResponseHeadersRead` + `RegisterForDispose`) | [`samples/ProxyStreamSample.cs`](samples/ProxyStreamSample.cs) · [`samples/EndpointsSample.cs`](samples/EndpointsSample.cs) |
