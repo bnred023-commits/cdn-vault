@@ -1,0 +1,21 @@
+# Secrets & local environment files (never commit!)
+.env
+.env.*
+appsettings.Development.json
+appsettings.Local.json
+appsettings.Production.json
+*.pfx
+*.key
+*.pem
+
+# Build artifacts
+bin/
+obj/
+*.tar
+*.zip
+
+# IDE / OS
+.vs/
+.vscode/
+.DS_Store
+Thumbs.db
