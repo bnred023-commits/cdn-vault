@@ -1,5 +1,7 @@
 # No More PDFs in SQL: CDN Vault
 
+> **Live Case Study:** [View the 6-scene interactive walkthrough →](https://bnred023-commits.github.io/katie_/projects/media-cdn/)
+
 An anonymized case study and reference pattern showing how to move uploaded PDFs and media out of SQL Server into an existing internal edge CDN while keeping strict privacy, upload hardening, low API memory usage, and verifiable database cleanliness.
 
 > **Note:** All sample code in this repository is sanitized and standalone. Domain names (`cdn.example.com`, `jobportal.example.com`), keys (`9f8a••••3c1d`), and server identifiers are fictionalized.
